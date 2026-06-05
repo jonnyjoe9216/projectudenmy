@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UBIA · Utility Billing Integrity Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    /* ── UBIA Palette: Clean White · Teal · Professional Light ── */
+    --navy-900: #F0F4F8;   /* page background — cool off-white */
+    --navy-800: #FFFFFF;   /* card / panel base — pure white */
+    --navy-700: #F4F7FA;   /* sidebar / elevated surface */
+    --navy-600: #E8EFF5;   /* hover states */
+    --navy-500: #D6E4EE;   /* active / selected */
+    --navy-400: #B0C8DA;   /* borders bright */
+    --navy-300: #8AAFC7;   /* disabled / muted bg */
+
+    /* ── Primary Accent: Teal ── */
+    --accent-violet: #0099A8;          /* primary interactive / CTA */
+    --accent-violet-light: #00B8C9;    /* lighter teal / highlights */
+
+    /* ── Supporting Accents ── */
+    --accent-cyan: #0EA5E9;            /* info / links */
+    --accent-amber: #D97706;           /* warning / caution */
+    --accent-rose: #DC2626;            /* conflict / error / danger */
+    --accent-emerald: #059669;         /* success / resolved / ok */
+
+    /* ── Text Scale ── */
+    --text-primary: #0F2336;           /* headings / primary content */
+    --text-secondary: #3A5A72;         /* body / secondary content */
+    --text-muted: #6B8EA6;             /* labels / timestamps */
+
+    /* ── Borders & Glows ── */
+    --border: rgba(0,153,168,0.18);
+    --border-bright: rgba(0,153,168,0.40);
+    --glow-violet: 0 0 20px rgba(0,153,168,0.10);
+    --glow-cyan: 0 0 14px rgba(14,165,233,0.10);
+
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  html, body { height: 100%; background: var(--navy-800); color: var(--text-primary); font-family: var(--font-mono); }
+  #root { height: 100%; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--navy-700); }
+  ::-webkit-scrollbar-thumb { background: var(--navy-400); border-radius: 3px; }
+
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse-dot { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes slideIn { from { opacity:0; transform:translateX(-12px); } to { opacity:1; transform:none; } }
+  @keyframes conflictPulse { 0%,100% { border-color: rgba(255,61,0,0.5); } 50% { border-color: rgba(255,61,0,1); } }
+  @keyframes glowPulse { 0%,100% { box-shadow: var(--glow-violet); } 50% { box-shadow: 0 0 50px rgba(255,140,0,0.4); } }
+
+  .fade-in { animation: fadeIn 0.35s ease both; }
+  .slide-in { animation: slideIn 0.3s ease both; }
+
+  /* Layout */
+  .shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  /* Top nav */
+  .topnav {
+    display: flex; align-items: center; gap: 0; 
+    background: var(--navy-900); border-bottom: 1px solid var(--border);
+    padding: 0; flex-shrink: 0; position: relative;
+  }
+  .topnav-logo {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 24px; border-right: 1px solid var(--border);
+    font-family: var(--font-display); font-weight: 800; font-size: 15px;
+    letter-spacing: 0.05em; color: var(--text-primary);
+  }
+  .logo-badge {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent-violet), #CC5500);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800;
+  }
+  .topnav-tabs { display: flex; flex: 1; }
+  .nav-tab {
+    padding: 14px 20px; font-family: var(--font-mono); font-size: 12px;
+    font-weight: 400; letter-spacing: 0.08em; color: var(--text-muted);
+    cursor: pointer; border: none; background: none; border-bottom: 2px solid transparent;
+    transition: all 0.2s; text-transform: uppercase; white-space: nowrap;
+    border-right: 1px solid var(--border);
+  }
+  .nav-tab:hover { color: var(--text-secondary); background: var(--navy-700); }
+  .nav-tab.active { color: var(--accent-violet-light); border-bottom-color: var(--accent-violet); background: var(--navy-800); }
+  .topnav-right { padding: 0 20px; display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .live-indicator { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--accent-emerald); font-family: var(--font-mono); }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-emerald); animation: pulse-dot 2s infinite; }
+
+  /* Main content */
+  .main { flex: 1; overflow: hidden; }
+  .screen { height: 100%; overflow-y: auto; animation: fadeIn 0.3s ease; }
+
+  /* Intake form */
+  .intake-wrap {
+    min-height: 100%; display: flex; align-items: center; justify-content: center;
+    padding: 40px 24px;
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(255,140,0,0.08) 0%, transparent 70%);
+  }
+  .intake-card {
+    width: 100%; max-width: 580px;
+    background: var(--navy-700); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 40px;
+    box-shadow: var(--glow-violet);
+  }
+  .intake-eyebrow { font-size: 11px; letter-spacing: 0.15em; color: var(--accent-violet); text-transform: uppercase; margin-bottom: 10px; font-family: var(--font-mono); }
+  .intake-title { font-family: var(--font-display); font-size: 26px; font-weight: 700; margin-bottom: 6px; line-height: 1.2; }
+  .intake-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 32px; line-height: 1.6; }
+  .form-group { margin-bottom: 20px; }
+  .form-label { display: block; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
+  .form-input, .form-textarea, .form-select {
+    width: 100%; background: var(--navy-600); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 11px 14px; color: var(--text-primary);
+    font-family: var(--font-mono); font-size: 13px; transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .form-input:focus, .form-textarea:focus, .form-select:focus {
+    border-color: var(--accent-violet); box-shadow: 0 0 0 3px rgba(123,92,240,0.12);
+  }
+  .form-textarea { resize: vertical; min-height: 110px; line-height: 1.6; }
+  .form-select option { background: var(--navy-600); }
+  .btn-primary {
+    width: 100%; padding: 13px; background: var(--accent-violet);
+    border: none; border-radius: var(--radius); color: #fff;
+    font-family: var(--font-display); font-weight: 700; font-size: 14px;
+    letter-spacing: 0.05em; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary:hover { background: var(--accent-violet-light); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(255,140,0,0.35); }
+  .btn-primary:active { transform: none; }
+  .btn-secondary {
+    padding: 9px 16px; background: var(--navy-500); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text-secondary); font-family: var(--font-mono);
+    font-size: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-secondary:hover { background: var(--navy-400); color: var(--text-primary); }
+
+  /* Success state */
+  .intake-success { text-align: center; padding: 20px 0; }
+  .success-icon { font-size: 42px; margin-bottom: 16px; }
+  .success-ref { font-family: var(--font-mono); font-size: 12px; color: var(--accent-cyan); margin-top: 12px; background: var(--navy-600); padding: 8px 16px; border-radius: 4px; display: inline-block; border: 1px solid rgba(34,211,238,0.2); }
+
+  /* Chat screen */
+  .chat-layout { display: flex; height: 100%; }
+  .chat-sidebar {
+    width: 260px; flex-shrink: 0; background: var(--navy-900);
+    border-right: 1px solid var(--border); padding: 20px 16px;
+    display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+  }
+  .chat-sidebar-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); padding: 4px 8px 10px; font-family: var(--font-mono); }
+  .chat-sys-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 10px;
+    border-radius: var(--radius); font-size: 12px; color: var(--text-secondary);
+    border: 1px solid transparent; transition: all 0.15s;
+  }
+  .chat-sys-item:hover { background: var(--navy-700); }
+  .sys-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sys-dot.ok { background: var(--accent-emerald); }
+  .sys-dot.warn { background: var(--accent-amber); }
+  .sys-dot.err { background: var(--accent-rose); }
+  .chat-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .chat-header {
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    background: var(--navy-800); display: flex; align-items: center; gap: 14px;
+  }
+  .chat-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-violet), var(--accent-cyan));
+    display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
+  }
+  .chat-agent-name { font-family: var(--font-display); font-weight: 700; font-size: 14px; }
+  .chat-agent-sub { font-size: 11px; color: var(--text-muted); }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .msg { max-width: 72%; animation: fadeIn 0.3s ease; }
+  .msg.user { align-self: flex-end; }
+  .msg.agent { align-self: flex-start; }
+  .msg-bubble {
+    padding: 12px 16px; border-radius: 12px; font-size: 13px; line-height: 1.65;
+    white-space: pre-wrap;
+  }
+  .msg.user .msg-bubble { background: var(--accent-violet); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.agent .msg-bubble { background: var(--navy-600); border: 1px solid var(--border); border-bottom-left-radius: 4px; color: var(--text-primary); }
+  .formatted-content { display: flex; flex-direction: column; gap: 8px; }
+  .formatted-content p { margin: 0; line-height: 1.7; }
+  .formatted-content h1, .formatted-content h2, .formatted-content h3 {
+    margin: 2px 0;
+    font-family: var(--font-display);
+    color: var(--text-primary);
+    line-height: 1.35;
+  }
+  .formatted-content h1 { font-size: 16px; }
+  .formatted-content h2 { font-size: 14px; }
+  .formatted-content h3 { font-size: 13px; }
+  .formatted-content ul, .formatted-content ol { margin: 0; padding-left: 18px; }
+  .formatted-content li { margin: 2px 0; }
+  .formatted-content table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 12px; }
+  .formatted-content th, .formatted-content td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .formatted-content th { background: var(--navy-700); color: var(--text-primary); }
+  .formatted-content hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+  .msg-meta { font-size: 10px; color: var(--text-muted); margin-top: 4px; padding: 0 4px; }
+  .msg.user .msg-meta { text-align: right; }
+  .typing-indicator { display: flex; gap: 4px; padding: 14px 16px; align-items: center; }
+  .typing-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); animation: pulse-dot 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  .chat-input-area { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+  .chat-input {
+    flex: 1; background: var(--navy-600); border: 1px solid var(--border);
+    border-radius: 8px; padding: 11px 16px; color: var(--text-primary);
+    font-family: var(--font-mono); font-size: 13px; outline: none; transition: border-color 0.2s;
+  }
+  .chat-input:focus { border-color: var(--accent-violet); }
+  .chat-send {
+    padding: 10px 18px; background: var(--accent-violet); border: none;
+    border-radius: 8px; color: #fff; font-family: var(--font-display); font-weight: 700;
+    font-size: 13px; cursor: pointer; transition: all 0.2s;
+  }
+  .chat-send:hover { background: var(--accent-violet-light); }
+  .chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
+  .chat-upload-btn {
+    padding: 10px 13px; background: var(--navy-600); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text-secondary); font-size: 16px; cursor: pointer;
+    transition: all 0.2s; line-height: 1; flex-shrink: 0;
+  }
+  .chat-upload-btn:hover { border-color: var(--accent-violet); color: var(--accent-violet); }
+  .file-badge {
+    display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+    background: var(--navy-600); border: 1px solid var(--border-bright);
+    border-radius: 20px; font-size: 11px; color: var(--accent-violet); font-family: var(--font-mono);
+  }
+  .file-badge-remove { cursor: pointer; color: var(--text-muted); font-size: 13px; line-height: 1; }
+  .file-badge-remove:hover { color: var(--accent-rose); }
+  .quick-q { font-size: 11px; color: var(--text-muted); padding: 0 24px 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .quick-chip {
+    padding: 5px 10px; background: var(--navy-600); border: 1px solid var(--border);
+    border-radius: 20px; cursor: pointer; transition: all 0.15s; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);
+  }
+  .quick-chip:hover { border-color: var(--accent-violet); color: var(--accent-violet-light); }
+
+  /* Staff Portal */
+  .staff-layout { display: flex; height: 100%; }
+  .case-sidebar {
+    width: 300px; flex-shrink: 0; background: var(--navy-900);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .case-sidebar-hdr { padding: 16px 16px 12px; border-bottom: 1px solid var(--border); }
+  .case-sidebar-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .case-count { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+  .case-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .case-item {
+    padding: 12px; border-radius: var(--radius); border: 1px solid var(--border);
+    margin-bottom: 6px; cursor: pointer; transition: all 0.15s; background: var(--navy-800);
+  }
+  .case-item:hover { background: var(--navy-700); border-color: var(--navy-300); }
+  .case-item.active { background: var(--navy-600); border-color: var(--accent-violet); box-shadow: var(--glow-violet); }
+  .case-id { font-size: 11px; color: var(--accent-violet-light); font-family: var(--font-mono); margin-bottom: 4px; }
+  .case-name { font-size: 13px; font-family: var(--font-display); font-weight: 600; margin-bottom: 4px; }
+  .case-desc { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+  .case-badges { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+  .badge {
+    font-size: 10px; padding: 2px 7px; border-radius: 3px; font-family: var(--font-mono);
+    letter-spacing: 0.05em;
+  }
+  .badge.conflict { background: rgba(255,61,0,0.15); color: var(--accent-rose); border: 1px solid rgba(255,61,0,0.35); }
+  .badge.open { background: rgba(255,140,0,0.15); color: var(--accent-amber); border: 1px solid rgba(255,140,0,0.4); }
+  .badge.pending { background: rgba(255,165,51,0.15); color: var(--accent-violet-light); border: 1px solid rgba(255,165,51,0.4); }
+  .badge.resolved { background: rgba(76,175,80,0.12); color: var(--accent-emerald); border: 1px solid rgba(76,175,80,0.3); }
+  .badge.regulatory { background: rgba(255,213,128,0.12); color: var(--accent-cyan); border: 1px solid rgba(255,213,128,0.3); }
+
+  /* Detail panel */
+  .detail-panel { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+  .detail-hdr { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .detail-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .detail-meta { font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); }
+  .hdr-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+  /* Conflict alert */
+  .conflict-banner {
+    background: rgba(255,61,0,0.08); border: 1px solid rgba(255,61,0,0.45);
+    border-radius: var(--radius); padding: 14px 18px;
+    animation: conflictPulse 2.5s infinite;
+  }
+  .conflict-title { font-size: 12px; font-weight: 600; color: var(--accent-rose); font-family: var(--font-display); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .conflict-item { font-size: 12px; color: var(--text-secondary); padding: 5px 0; border-bottom: 1px solid rgba(244,63,94,0.1); font-family: var(--font-mono); line-height: 1.5; }
+  .conflict-item:last-child { border-bottom: none; }
+  .conflict-sys { color: var(--accent-rose); font-weight: 500; }
+
+  /* System cards grid */
+  .systems-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .sys-card {
+    background: var(--navy-700); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden; transition: border-color 0.2s;
+  }
+  .sys-card:hover { border-color: var(--navy-300); }
+  .sys-card.has-conflict { border-color: rgba(255,61,0,0.5) !important; }
+  .sys-card-hdr {
+    display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sys-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .sys-card-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; }
+  .sys-card-sub { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+  .sys-status { margin-left: auto; }
+  .sys-card-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .field-row { display: flex; flex-direction: column; gap: 4px; }
+  .field-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); font-family: var(--font-mono); }
+  .field-input {
+    background: var(--navy-600); border: 1px solid var(--border); border-radius: 5px;
+    padding: 7px 10px; color: var(--text-primary); font-family: var(--font-mono);
+    font-size: 12px; outline: none; width: 100%; transition: border-color 0.15s;
+  }
+  .field-input:focus { border-color: var(--accent-violet); }
+  .field-input.conflict { border-color: rgba(255,61,0,0.65); background: rgba(255,61,0,0.06); }
+  .field-select {
+    background: var(--navy-600); border: 1px solid var(--border); border-radius: 5px;
+    padding: 7px 10px; color: var(--text-primary); font-family: var(--font-mono);
+    font-size: 12px; outline: none; width: 100%; cursor: pointer; transition: border-color 0.15s;
+  }
+  .field-select:focus { border-color: var(--accent-violet); }
+
+  /* Tabs for outputs */
+  .output-section { background: var(--navy-700); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .output-hdr { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .output-hdr-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; }
+  .output-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .output-tab {
+    padding: 11px 18px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--text-muted); cursor: pointer; border: none; background: none;
+    border-bottom: 2px solid transparent; transition: all 0.15s; font-family: var(--font-mono);
+  }
+  .output-tab:hover { color: var(--text-secondary); }
+  .output-tab.active { color: var(--accent-violet-light); border-bottom-color: var(--accent-violet); }
+  .output-body { padding: 18px; min-height: 180px; }
+  .output-text {
+    font-family: var(--font-mono); font-size: 12px; line-height: 1.8;
+    color: var(--text-secondary); white-space: pre-wrap;
+  }
+  .output-empty { text-align: center; padding: 40px; color: var(--text-muted); font-size: 13px; }
+  .output-empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.4; }
+
+  .triage-box {
+    background: var(--navy-700);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .triage-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: end;
+  }
+  .triage-result {
+    background: var(--navy-600);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .triage-list { margin: 8px 0 0 16px; }
+  .triage-list li { margin-bottom: 6px; }
+
+  .btn-generate {
+    display: flex; align-items: center; gap: 8px; padding: 9px 18px;
+    background: linear-gradient(135deg, var(--accent-violet), #0094A8);
+    border: none; border-radius: var(--radius); color: #fff;
+    font-family: var(--font-display); font-weight: 700; font-size: 12px;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+    animation: glowPulse 3s infinite;
+  }
+  .btn-generate:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; animation: none; }
+
+  /* DRI Gate */
+  .dri-gate {
+    background: var(--navy-700); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 20px;
+  }
+  .dri-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .dri-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .dri-select { flex: 1; min-width: 160px; }
+  .btn-approve {
+    padding: 9px 20px; background: var(--accent-emerald); border: none; border-radius: var(--radius);
+    color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 12px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-approve:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-reject {
+    padding: 9px 20px; background: rgba(255,61,0,0.15); border: 1px solid rgba(255,61,0,0.45);
+    border-radius: var(--radius); color: var(--accent-rose); font-family: var(--font-display);
+    font-weight: 700; font-size: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-reject:hover { background: rgba(255,61,0,0.28); }
+
+  /* Audit Log */
+  .audit-log { background: var(--navy-700); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .audit-hdr { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .audit-hdr-title { font-family: var(--font-display); font-size: 13px; font-weight: 700; }
+  .audit-entries { max-height: 240px; overflow-y: auto; }
+  .audit-entry {
+    display: flex; align-items: flex-start; gap: 12px; padding: 11px 18px;
+    border-bottom: 1px solid rgba(61,79,128,0.2); font-size: 12px;
+    font-family: var(--font-mono); animation: slideIn 0.25s ease;
+  }
+  .audit-entry:last-child { border-bottom: none; }
+  .audit-time { color: var(--text-muted); font-size: 10px; min-width: 70px; padding-top: 1px; }
+  .audit-actor { color: var(--accent-violet-light); font-weight: 500; min-width: 90px; }
+  .audit-action { color: var(--text-secondary); flex: 1; line-height: 1.5; }
+  .audit-action .sys-tag { color: var(--accent-cyan); }
+  .audit-entry.important .audit-action { color: var(--text-primary); }
+
+  /* Spinner */
+  .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+
+  /* Utility */
+  .section-label { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 10px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+  .no-case { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); font-size: 13px; gap: 8px; }
+  .no-case-icon { font-size: 40px; opacity: 0.2; }
+
+  /* Streaming cursor */
+  .cursor { display: inline-block; width: 2px; height: 12px; background: var(--accent-violet); animation: pulse-dot 0.8s infinite; vertical-align: middle; margin-left: 2px; }
+
+  @media (max-width: 900px) {
+    .case-sidebar { width: 240px; }
+    .systems-grid { grid-template-columns: 1fr; }
+    .triage-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── API Config ─────────────────────────────────────────────────────────────
+// Set this to your backend endpoint. The endpoint should return an array of case objects.
+// e.g. GET /api/cases  →  [{ id, customer, account, status, systems, auditLog, ... }]
+const CASES_API_URL = "/api/cases";
+
+// ── useCases Hook ──────────────────────────────────────────────────────────
+function useCases() {
+  const [cases, setCases] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetch(CASES_API_URL)
+      .then(r => {
+        if (!r.ok) throw new Error(`API ${r.status}: ${r.statusText}`);
+        return r.json();
+      })
+      .then(data => { if (!cancelled) { setCases(data); setLoading(false); } })
+      .catch(err => { if (!cancelled) { setError(err.message); setLoading(false); } });
+    return () => { cancelled = true; };
+  }, []);
+
+  return { cases, setCases, loading, error };
+}
+
+// ── Seed Data (used only as reference shape — remove when API is live) ─────
+const INITIAL_CASES = [
+  {
+    id: "ESC-2024-0847",
+    customer: "Meridian Commercial Group",
+    account: "ACC-774-8829",
+    status: "open",
+    hasConflict: true,
+    regulatory: true,
+    desc: "Billed after physical disconnection. Full-cycle estimated reads applied.",
+    dri: null,
+    approvalStatus: "pending",
+    systems: {
+      ccb: {
+        accountStatus: "Active",
+        billingPeriod: "2024-09-01 to 2024-09-30",
+        billAmount: "$4,218.47",
+        lastBillDate: "2024-10-02",
+        readType: "Estimated",
+        billingRulesFired: "Full Cycle — No Exceptions",
+        disconnectFlag: "None",
+        priorDisputes: "1",
+      },
+      mdm: {
+        meterID: "MTR-992-7741",
+        lastActualRead: "2024-09-11",
+        lastActualKWh: "1,847 kWh",
+        estimatedFrom: "2024-09-12",
+        estimatedThrough: "2024-09-30",
+        estimationMethod: "Historical Average (30-day)",
+        dataQualityFlag: "Estimated reads post-disconnect",
+        totalBilledKWh: "3,201 kWh",
+      },
+      oms: {
+        workOrderID: "WO-OMS-55291",
+        disconnectDate: "2024-09-11",
+        disconnectTime: "14:32",
+        technicianID: "TECH-0082",
+        confirmationStatus: "Confirmed — Physical",
+        reconnectDate: "N/A",
+        billingSuppressionTriggered: "No",
+        ccbNotified: "No",
+      },
+      crm: {
+        lastInteraction: "2024-09-28",
+        interactionType: "Inbound Call — Billing Dispute",
+        agentID: "CSR-4421",
+        noteText: "Customer claims disconnected; bill incorrect",
+        billingHoldFlag: "Not Set",
+        escalationLevel: "L2",
+        priorBillingComplaints: "1",
+        regulatoryAlert: "Filed — 2024-10-01",
+      },
+      gl: {
+        journalEntryID: "JE-2024-09-7741",
+        revenuePosted: "$4,218.47",
+        postingDate: "2024-10-03",
+        period: "Sept 2024",
+        status: "Finalised",
+        reversalRequired: "Pending Assessment",
+        creditNoteIssued: "No",
+        regulatoryFilingNeeded: "Yes",
+      },
+    },
+    auditLog: [
+      { id: 1, time: "10:02 AM", actor: "SYSTEM", action: "Case <sys>ESC-2024-0847</sys> auto-created from CRM escalation flag", important: false },
+      { id: 2, time: "10:04 AM", actor: "SYSTEM", action: "Conflict detected: <sys>OMS disconnect (2024-09-11)</sys> vs <sys>CC&B full-cycle bill</sys>", important: true },
+      { id: 3, time: "10:05 AM", actor: "CSR-4421", action: "Case reviewed. Regulatory flag noted.", important: false },
+    ],
+  },
+  {
+    id: "ESC-2024-0901",
+    customer: "Harlow Industrial Ltd",
+    account: "ACC-312-5510",
+    status: "pending",
+    hasConflict: false,
+    regulatory: false,
+    desc: "Disputed estimated reads for 3 consecutive months. Requesting actual meter inspection.",
+    dri: "Sarah Chen",
+    approvalStatus: "approved",
+    systems: {
+      ccb: {
+        accountStatus: "Active",
+        billingPeriod: "2024-07-01 to 2024-09-30",
+        billAmount: "$12,445.00",
+        lastBillDate: "2024-10-01",
+        readType: "Estimated",
+        billingRulesFired: "Standard Cycle",
+        disconnectFlag: "None",
+        priorDisputes: "3",
+      },
+      mdm: {
+        meterID: "MTR-441-2200",
+        lastActualRead: "2024-06-30",
+        lastActualKWh: "4,200 kWh",
+        estimatedFrom: "2024-07-01",
+        estimatedThrough: "2024-09-30",
+        estimationMethod: "Historical Average (90-day)",
+        dataQualityFlag: "No anomaly detected",
+        totalBilledKWh: "14,100 kWh",
+      },
+      oms: {
+        workOrderID: "N/A",
+        disconnectDate: "N/A",
+        disconnectTime: "N/A",
+        technicianID: "N/A",
+        confirmationStatus: "No disconnect on record",
+        reconnectDate: "N/A",
+        billingSuppressionTriggered: "N/A",
+        ccbNotified: "N/A",
+      },
+      crm: {
+        lastInteraction: "2024-10-05",
+        interactionType: "Inbound — Repeated Dispute",
+        agentID: "CSR-3312",
+        noteText: "Customer requesting physical meter inspection",
+        billingHoldFlag: "Set — Pending Inspection",
+        escalationLevel: "L3",
+        priorBillingComplaints: "3",
+        regulatoryAlert: "None",
+      },
+      gl: {
+        journalEntryID: "JE-2024-Q3-2200",
+        revenuePosted: "$12,445.00",
+        postingDate: "2024-10-02",
+        period: "Q3 2024",
+        status: "Finalised",
+        reversalRequired: "Under Review",
+        creditNoteIssued: "No",
+        regulatoryFilingNeeded: "No",
+      },
+    },
+    auditLog: [
+      { id: 1, time: "09:15 AM", actor: "CSR-3312", action: "Case opened from repeat escalation", important: false },
+      { id: 2, time: "09:20 AM", actor: "Sarah Chen", action: "DRI assigned. Billing hold set in <sys>CRM</sys>.", important: true },
+    ],
+  },
+];
+
+const SYSTEM_META = {
+  ccb: { label: "Oracle CC&B", sub: "Customer Care & Billing", icon: "🏦", color: "#00C9D4", dotClass: "warn" },
+  mdm: { label: "MDM", sub: "Meter Data Management", icon: "📊", color: "#0EA5E9", dotClass: "warn" },
+  oms: { label: "OMS / Field Service", sub: "Operations Management", icon: "🔧", color: "#F59E0B", dotClass: "ok" },
+  crm: { label: "CRM", sub: "Customer Care Platform", icon: "💬", color: "#10B981", dotClass: "ok" },
+  gl:  { label: "GL / Financials", sub: "General Ledger", icon: "📒", color: "#EF4444", dotClass: "err" },
+};
+
+const FIELD_LABELS = {
+  ccb: { accountStatus:"Account Status", billingPeriod:"Billing Period", billAmount:"Bill Amount", lastBillDate:"Last Bill Date", readType:"Read Type", billingRulesFired:"Billing Rules Fired", disconnectFlag:"Disconnect Flag", priorDisputes:"Prior Disputes" },
+  mdm: { meterID:"Meter ID", lastActualRead:"Last Actual Read Date", lastActualKWh:"Last Actual kWh", estimatedFrom:"Estimated From", estimatedThrough:"Estimated Through", estimationMethod:"Estimation Method", dataQualityFlag:"Data Quality Flag", totalBilledKWh:"Total Billed kWh" },
+  oms: { workOrderID:"Work Order ID", disconnectDate:"Disconnect Date", disconnectTime:"Disconnect Time", technicianID:"Technician ID", confirmationStatus:"Confirmation Status", reconnectDate:"Reconnect Date", billingSuppressionTriggered:"Billing Suppression Triggered", ccbNotified:"CC&B Notified" },
+  crm: { lastInteraction:"Last Interaction Date", interactionType:"Interaction Type", agentID:"Agent ID", noteText:"Latest Note", billingHoldFlag:"Billing Hold Flag", escalationLevel:"Escalation Level", priorBillingComplaints:"Prior Billing Complaints", regulatoryAlert:"Regulatory Alert" },
+  gl: { journalEntryID:"Journal Entry ID", revenuePosted:"Revenue Posted", postingDate:"Posting Date", period:"Accounting Period", status:"Status", reversalRequired:"Reversal Required", creditNoteIssued:"Credit Note Issued", regulatoryFilingNeeded:"Regulatory Filing Needed" },
+};
+
+// ── Conflict Detection ────────────────────────────────────────────────────
+function detectConflicts(systems) {
+  const conflicts = [];
+  const { ccb, mdm, oms, crm, gl } = systems;
+
+  // OMS disconnect vs CC&B full-cycle bill
+  if (oms.disconnectDate && oms.disconnectDate !== "N/A" && oms.billingSuppressionTriggered === "No") {
+    if (ccb.billingRulesFired && ccb.billingRulesFired.toLowerCase().includes("full cycle")) {
+      conflicts.push({
+        id: "C1", systems: ["OMS", "CC&B"],
+        desc: `Disconnect confirmed ${oms.disconnectDate} [OMS] but CC&B fired full-cycle billing with no suppression.`
+      });
+    }
+  }
+  // MDM estimated reads post-disconnect
+  if (oms.disconnectDate && oms.disconnectDate !== "N/A" && mdm.estimatedFrom) {
+    const disconnectD = new Date(oms.disconnectDate);
+    const estimatedFromD = new Date(mdm.estimatedFrom);
+    if (!isNaN(disconnectD) && !isNaN(estimatedFromD) && estimatedFromD <= disconnectD) {
+      conflicts.push({
+        id: "C2", systems: ["MDM", "OMS"],
+        desc: `MDM applied estimated reads from ${mdm.estimatedFrom} — overlapping or predating disconnect ${oms.disconnectDate}.`
+      });
+    }
+  }
+  // CRM billing hold not set but dispute exists
+  if (crm.billingHoldFlag === "Not Set" && parseInt(crm.priorBillingComplaints) > 0) {
+    conflicts.push({
+      id: "C3", systems: ["CRM", "CC&B"],
+      desc: `CRM records ${crm.priorBillingComplaints} prior complaint(s) but no billing hold was set — CC&B billed without flag.`
+    });
+  }
+  // GL finalised but regulatory filing needed
+  if (gl.status === "Finalised" && gl.regulatoryFilingNeeded === "Yes" && gl.creditNoteIssued === "No") {
+    conflicts.push({
+      id: "C4", systems: ["GL", "CRM"],
+      desc: `Revenue finalised in GL (${gl.revenuePosted}) but credit note not issued while regulatory filing is required.`
+    });
+  }
+  // OMS did not notify CC&B
+  if (oms.ccbNotified === "No" && oms.disconnectDate && oms.disconnectDate !== "N/A") {
+    conflicts.push({
+      id: "C5", systems: ["OMS", "CC&B"],
+      desc: `OMS disconnect (${oms.disconnectDate}) was NOT communicated to CC&B — architectural integration gap confirmed.`
+    });
+  }
+  return conflicts;
+}
+
+function recommendDisputeActions(activeCase, conflicts) {
+  const actions = [];
+  const systems = activeCase.systems;
+
+  if (conflicts.some(c => c.id === "C1")) {
+    actions.push("Issue bill reversal in CC&B and regenerate prorated bill from confirmed disconnect date.");
+  }
+  if (conflicts.some(c => c.id === "C2")) {
+    actions.push("Invalidate MDM post-disconnect estimates and rerun bill calculation with validated read window.");
+  }
+  if (conflicts.some(c => c.id === "C3")) {
+    actions.push("Set immediate billing hold in CRM before any rebill or collection action.");
+  }
+  if (conflicts.some(c => c.id === "C4")) {
+    actions.push("Create GL credit note and post reversal journal for disputed revenue.");
+  }
+  if (conflicts.some(c => c.id === "C5")) {
+    actions.push("Open integration defect: enforce OMS disconnect event sync to CC&B with monitoring alert.");
+  }
+
+  if (actions.length === 0 && parseInt(systems.ccb.priorDisputes || "0", 10) > 0) {
+    actions.push("No critical cross-system conflict found. Keep case open and schedule manual meter verification.");
+  }
+
+  if (actions.length > 0) {
+    actions.push("Send customer resolution summary and expected correction timeline within 24 hours.");
+  }
+
+  return actions;
+}
+
+// ── System Status Computation ─────────────────────────────────────────────
+const SYS_LABEL_TO_KEY = { "CC&B": "ccb", "MDM": "mdm", "OMS": "oms", "CRM": "crm", "GL": "gl" };
+
+function computeSystemStatuses(cases) {
+  const conflicted = new Set();
+  cases.forEach(c => {
+    detectConflicts(c.systems).forEach(conflict => {
+      conflict.systems.forEach(label => {
+        const key = SYS_LABEL_TO_KEY[label];
+        if (key) conflicted.add(key);
+      });
+    });
+  });
+  const statuses = {};
+  Object.keys(SYSTEM_META).forEach(k => {
+    statuses[k] = conflicted.has(k) ? "err" : "ok";
+  });
+  return statuses;
+}
+
+// ── AZURE AD & API CONFIG ───────────────────────────────────────────────
+// NOTE: Browser cannot make direct requests to Azure due to CORS restrictions.
+// Must route through local proxy (azure-function-proxy.js) on port 8787.
+// Service Principal token generation is handled in proxy via .env values.
+
+// Browser-safe endpoint (routes through local proxy)
+const PROXY_ENDPOINT = "http://127.0.0.1:8788/api/functionapp";
+const PROJECT_ENDPOINT = "https://openai-utility.services.ai.azure.com/api/projects/rde-utility";
+const AGENTS = {
+  overall: {
+    name: "OverallReconciliation-Agent",
+    label: "Overall Reconciliation",
+    systemPrompt: `You are OverallReconciliation-Agent.
+
+Output must follow this exact approval template in table-first format:
+- EXCEPTION REVIEW — RECOMMENDATION FOR APPROVAL
+- Account, Subject, Prepared by, Date, Approval required from
+- Situation (3-6 sentences with evidence limits)
+- Recommended actions (priority order)
+- Decisions requiring approval (table)
+- Risk if no action taken
+- Approval sign-off fields.
+
+Use only provided case facts and system evidence. Be concise, auditable, and explicit about confidence limits.`
+  },
+  dataGovernance: {
+    name: "DataGovernanceAgent",
+    label: "Data Governance",
+    systemPrompt: `You are DataGovernanceAgent.
+
+Focus on governance controls, policy compliance, data lineage, auditability, approvals, and evidence sufficiency.
+Return output in the same EXCEPTION REVIEW — RECOMMENDATION FOR APPROVAL table-first format.
+If evidence is incomplete, explicitly state what data is missing and which control cannot be validated.`
+  }
+};
+
+function selectAgentRoute(userText, forcedRoute) {
+  if (forcedRoute && AGENTS[forcedRoute]) return forcedRoute;
+  const t = (userText || "").toLowerCase();
+  const governanceSignal = /(governance|policy|compliance|lineage|audit|retention|privacy|pii|sox|gdpr|control)/i.test(t);
+  return governanceSignal ? "dataGovernance" : "overall";
+}
+
+async function callClaude(messages, systemPrompt, agentName, onChunk) {
+  const conversationText = messages
+    .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+    .join("\n\n");
+
+  try {
+    const response = await fetch(PROXY_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectEndpoint: PROJECT_ENDPOINT,
+        agent: agentName,
+        text: `System Instructions:\n${systemPrompt}\n\nConversation:\n${conversationText}`,
+        action: "chat",
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`Proxy error ${response.status}: ${errText || response.statusText}`);
+    }
+
+    const raw = await response.text();
+    let content = raw;
+    try {
+      const json = JSON.parse(raw);
+      const outputTextFromArray = Array.isArray(json.output)
+        ? json.output
+            .flatMap(item => Array.isArray(item?.content) ? item.content : [])
+            .map(part => part?.text?.value ?? part?.text ?? "")
+            .filter(Boolean)
+            .join("\n")
+        : "";
+      content = json.output_text ?? outputTextFromArray ?? json.output?.content?.text ?? json.result ?? json.response ?? json.summary ?? json.text ?? json.message ?? JSON.stringify(json);
+    } catch {}
+
+    onChunk(content || "");
+  } catch (e) {
+    const msg = e.message || String(e);
+    if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) {
+      throw new Error(`Cannot reach proxy at ${PROXY_ENDPOINT}. Make sure azure-function-proxy.js is running on port 8788. Command: $env:PORT='8788'; node azure-function-proxy.js`);
+    }
+    throw e;
+  }
+}
+
+// ── INTAKE SCREEN ─────────────────────────────────────────────────────────
+function IntakeScreen({ onSubmit }) {
+  const [form, setForm] = useState({ account: "", name: "", email: "", issueType: "billing-dispute", description: "" });
+  const [submitted, setSubmitted] = useState(false);
+  const [refNum, setRefNum] = useState("");
+
+  const handleSubmit = () => {
+    if (!form.account.trim() || !form.description.trim()) return;
+    const ref = "ESC-2024-" + Math.floor(1000 + Math.random() * 9000);
+    setRefNum(ref);
+    setSubmitted(true);
+    onSubmit({ ...form, ref });
+  };
+
+  if (submitted) return (
+    <div className="intake-wrap">
+      <div className="intake-card fade-in" style={{ textAlign: "center" }}>
+        <div style={{ fontSize: 52, marginBottom: 16 }}>✅</div>
+        <div className="intake-title" style={{ marginBottom: 8 }}>Escalation Submitted</div>
+        <p style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 20, lineHeight: 1.7 }}>
+          Your billing dispute has been received and assigned to UBIA — the Utility Billing Integrity Agent. An analyst will review all five system sources and contact you within 24 hours.
+        </p>
+        <div className="success-ref">Reference: {refNum}</div>
+        <div style={{ marginTop: 24, fontSize: 12, color: "var(--text-muted)" }}>Account: {form.account}</div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="intake-wrap">
+      <div className="intake-card fade-in">
+        <div className="intake-eyebrow">UBIA · Utility Billing Integrity Agent</div>
+        <div className="intake-title">Submit a Billing Dispute</div>
+        <p className="intake-sub">Our AI reconciliation agent will cross-reference your account across CC&B, MDM, OMS, CRM, and GL to identify any billing conflict.</p>
+
+        <div className="form-group">
+          <label className="form-label">Account Number *</label>
+          <input className="form-input" placeholder="e.g. ACC-774-8829" value={form.account} onChange={e => setForm(f => ({...f, account: e.target.value}))} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 20 }}>
+          <div>
+            <label className="form-label">Full Name</label>
+            <input className="form-input" placeholder="Jane Smith" value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} />
+          </div>
+          <div>
+            <label className="form-label">Email</label>
+            <input className="form-input" type="email" placeholder="jane@company.com" value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} />
+          </div>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Issue Type</label>
+          <select className="form-select" value={form.issueType} onChange={e => setForm(f => ({...f, issueType: e.target.value}))}>
+            <option value="billing-dispute">Billing Dispute</option>
+            <option value="estimated-reads">Estimated Reads Concern</option>
+            <option value="post-disconnect">Billed After Disconnection</option>
+            <option value="regulatory">Formal Regulatory Complaint</option>
+            <option value="credit-reversal">Credit / Reversal Request</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Describe your dispute *</label>
+          <textarea className="form-textarea" placeholder="Please describe the billing issue in detail. Include dates, amounts, and any previous communication..." value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} />
+        </div>
+        <button className="btn-primary" onClick={handleSubmit} disabled={!form.account.trim() || !form.description.trim()}>
+          Submit for AI Reconciliation →
+        </button>
+        <p style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 12, textAlign: "center" }}>
+          Your dispute will be routed to a Billing Escalation Analyst within 2 hours.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── CHAT SCREEN ────────────────────────────────────────────────────────────
+function ChatScreen() {
+  const { cases, loading: casesLoading } = useCases();
+  const [activeAgent, setActiveAgent] = useState(AGENTS.overall.name);
+  const [messages, setMessages] = useState([
+    { role: "agent", content: "Hello! I'm UBIA — the Utility Billing Integrity Agent. I have live access to all five systems — CC&B, MDM, OMS, CRM, and GL.\n\nPlease enter the account numbers to begin so the agent can check if there is a dispute." }
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState("");
+  const [excelData, setExcelData] = useState(null); // { name, text }
+  const endRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const handleExcelUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const wb = XLSX.read(ev.target.result, { type: "array" });
+        const lines = [];
+        wb.SheetNames.forEach(name => {
+          const ws = wb.Sheets[name];
+          const csv = XLSX.utils.sheet_to_csv(ws, { blankrows: false });
+          if (csv.trim()) lines.push(`[Sheet: ${name}]\n${csv}`);
+        });
+        setExcelData({ name: file.name, text: lines.join("\n\n") });
+      } catch {
+        setMessages(m => [...m, { role: "agent", content: "⚠️ Could not parse Excel file. Please check it is a valid .xlsx or .xls file." }]);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = "";
+  };
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, streaming]);
+
+  const QUICK = [
+    "Why was I billed after disconnection?",
+    "Were my meter reads actual or estimated?",
+    "What is my account status?",
+    "What conflicts were found in my case?",
+  ];
+
+  const buildGovernanceFollowupInput = (userInput, reconciliationOutput) => {
+    return [
+      "Run governance review based on this reconciliation result.",
+      "",
+      "Original user request:",
+      userInput || "Not specified",
+      "",
+      "Reconciliation output:",
+      reconciliationOutput || "Not specified",
+      "",
+      "Return governance-focused findings, controls gaps, risk posture, and decision-ready recommendations in the same approval template format."
+    ].join("\n");
+  };
+
+  const extractAccountNumbers = (text) => {
+    const matches = text.toUpperCase().match(/ACC-\d{3}-\d{4}/g) || [];
+    return [...new Set(matches)];
+  };
+
+  const buildListCheckResponse = (accounts) => {
+    const lines = ["Account dispute check result:", ""];
+
+    accounts.forEach((account) => {
+      const foundCase = cases.find(c => c.account.toUpperCase() === account);
+      if (!foundCase) {
+        lines.push(`${account}: No case data found.`);
+        lines.push("");
+        return;
+      }
+
+      const conflicts = detectConflicts(foundCase.systems);
+      const recommendations = recommendDisputeActions(foundCase, conflicts);
+      lines.push(`${account} (${foundCase.customer})`);
+      lines.push(`Status: ${conflicts.length > 0 ? "Dispute detected" : "No dispute detected"}`);
+
+      if (conflicts.length > 0) {
+        lines.push("Findings:");
+        conflicts.forEach((c, i) => lines.push(`${i + 1}. ${c.desc}`));
+      }
+
+      if (recommendations.length > 0) {
+        lines.push("Recommended solution:");
+        recommendations.forEach((r, i) => lines.push(`${i + 1}. ${r}`));
+      }
+
+      lines.push("");
+    });
+
+    return lines.join("\n").trim();
+  };
+
+  const renderInline = (text) => {
+    const parts = String(text || "").split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    return parts.map((part, idx) => {
+      if (/^\*\*[^*]+\*\*$/.test(part)) {
+        return <strong key={`b-${idx}`}>{part.slice(2, -2)}</strong>;
+      }
+      if (/^`[^`]+`$/.test(part)) {
+        return <code key={`c-${idx}`} style={{ background: "var(--navy-700)", padding: "0 4px", borderRadius: 4 }}>{part.slice(1, -1)}</code>;
+      }
+      return <React.Fragment key={`t-${idx}`}>{part}</React.Fragment>;
+    });
+  };
+
+  const isTableHeaderSeparator = (line) => /^\s*\|?\s*[:\-]+(\s*\|\s*[:\-]+)+\s*\|?\s*$/.test(line);
+
+  const splitTableRow = (line) => {
+    const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    return trimmed.split("|").map(c => c.trim());
+  };
+
+  const renderFormattedAgentContent = (content) => {
+    const lines = String(content || "").split("\n");
+    const blocks = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const next = i + 1 < lines.length ? lines[i + 1] : "";
+
+      if (line.trim().startsWith("|") && isTableHeaderSeparator(next)) {
+        const tableLines = [line, next];
+        i += 2;
+        while (i < lines.length && lines[i].trim().startsWith("|")) {
+          tableLines.push(lines[i]);
+          i += 1;
+        }
+        const headers = splitTableRow(tableLines[0]);
+        const rows = tableLines.slice(2).map(splitTableRow);
+        blocks.push({ type: "table", headers, rows });
+        continue;
+      }
+
+      if (/^\s*[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*[-*]\s+/, ""));
+          i += 1;
+        }
+        blocks.push({ type: "ul", items });
+        continue;
+      }
+
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+          i += 1;
+        }
+        blocks.push({ type: "ol", items });
+        continue;
+      }
+
+      if (line.trim() === "---" || line.trim() === "___") {
+        blocks.push({ type: "hr" });
+        i += 1;
+        continue;
+      }
+
+      const headingMatch = line.match(/^\s*(#{1,3})\s+(.+)$/);
+      if (headingMatch) {
+        blocks.push({ type: "heading", level: headingMatch[1].length, text: headingMatch[2].trim() });
+        i += 1;
+        continue;
+      }
+
+      if (line.trim() === "") {
+        i += 1;
+        continue;
+      }
+
+      blocks.push({ type: "p", text: line });
+      i += 1;
+    }
+
+    return (
+      <div className="formatted-content">
+        {blocks.map((block, idx) => {
+          if (block.type === "p") return <p key={`p-${idx}`}>{renderInline(block.text)}</p>;
+          if (block.type === "heading") {
+            if (block.level === 1) return <h1 key={`h-${idx}`}>{renderInline(block.text)}</h1>;
+            if (block.level === 2) return <h2 key={`h-${idx}`}>{renderInline(block.text)}</h2>;
+            return <h3 key={`h-${idx}`}>{renderInline(block.text)}</h3>;
+          }
+          if (block.type === "ul") return <ul key={`ul-${idx}`}>{block.items.map((it, j) => <li key={`uli-${idx}-${j}`}>{renderInline(it)}</li>)}</ul>;
+          if (block.type === "ol") return <ol key={`ol-${idx}`}>{block.items.map((it, j) => <li key={`oli-${idx}-${j}`}>{renderInline(it)}</li>)}</ol>;
+          if (block.type === "hr") return <hr key={`hr-${idx}`} />;
+          if (block.type === "table") {
+            return (
+              <table key={`tb-${idx}`}>
+                <thead>
+                  <tr>{block.headers.map((h, j) => <th key={`th-${idx}-${j}`}>{renderInline(h)}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, r) => (
+                    <tr key={`tr-${idx}-${r}`}>{row.map((c, j) => <td key={`td-${idx}-${r}-${j}`}>{renderInline(c)}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            );
+          }
+          return null;
+        })}
+      </div>
+    );
+  };
+
+  const send = async (text) => {
+    const hasExcel = !!excelData;
+    if (!text.trim() && !hasExcel || loading) return;
+
+    const manualRouteMatch = text.trim().match(/^\/agent\s+(overall|datagov|data-governance)\b/i);
+    const forcedRoute = manualRouteMatch
+      ? (manualRouteMatch[1].toLowerCase() === "overall" ? "overall" : "dataGovernance")
+      : null;
+
+    if (manualRouteMatch) {
+      const route = selectAgentRoute(text, forcedRoute);
+      setActiveAgent(AGENTS[route].name);
+      setMessages(m => [...m, { role: "agent", content: `Routing locked to ${AGENTS[route].name}. Next messages use this agent unless you switch again.` }]);
+      setInput("");
+      return;
+    }
+
+    const content = hasExcel
+      ? `${text ? text + "\n\n" : ""}📎 Excel file: ${excelData.name}\n\n${excelData.text}`
+      : text;
+    const userMsg = { role: "user", content };
+    setMessages(m => [...m, userMsg]);
+    setInput("");
+    setExcelData(null);
+
+    const accounts = extractAccountNumbers(text);
+    if (accounts.length > 0) {
+      const response = buildListCheckResponse(accounts);
+      setMessages(m => [...m, { role: "agent", content: response }]);
+      return;
+    }
+
+    setLoading(true);
+    setStreaming("");
+
+    const route = selectAgentRoute(content, forcedRoute);
+    const selectedAgent = AGENTS[route];
+    setActiveAgent(selectedAgent.name);
+
+    const apiMessages = [...messages, userMsg].map(m => ({
+      role: m.role === "agent" ? "assistant" : "user",
+      content: m.content,
+    }));
+
+    const isChainedFlow = selectedAgent.name === AGENTS.overall.name;
+    let full = "";
+    try {
+      if (isChainedFlow) {
+        setStreaming(`Stage 1/2: Running ${AGENTS.overall.name}...`);
+      }
+
+      await callClaude(apiMessages, selectedAgent.systemPrompt, selectedAgent.name, (chunk) => {
+        full += chunk;
+        setStreaming(isChainedFlow ? `Stage 1/2: Running ${AGENTS.overall.name}...\n\n${full}` : full);
+      });
+
+      // Orchestration chain: reconciliation output automatically flows into governance review.
+      if (selectedAgent.name === AGENTS.overall.name) {
+        setActiveAgent(`${AGENTS.overall.name} -> ${AGENTS.dataGovernance.name}`);
+        setStreaming(`Stage 2/2: Running ${AGENTS.dataGovernance.name} using reconciliation output...`);
+
+        let governanceFull = "";
+        const governanceInput = buildGovernanceFollowupInput(content, full);
+        const governanceMessages = [{ role: "user", content: governanceInput }];
+
+        await callClaude(
+          governanceMessages,
+          AGENTS.dataGovernance.systemPrompt,
+          AGENTS.dataGovernance.name,
+          (chunk) => {
+            governanceFull += chunk;
+            setStreaming(`Stage 2/2: Running ${AGENTS.dataGovernance.name} using reconciliation output...\n\n${governanceFull}`);
+          }
+        );
+
+        setMessages(m => [
+          ...m,
+          { role: "agent", content: `[${AGENTS.dataGovernance.name}]\n${governanceFull}` },
+        ]);
+      } else {
+        setMessages(m => [...m, { role: "agent", content: full }]);
+      }
+    } catch (e) {
+      const msg = e?.message || String(e);
+      const isProxyDown = /Cannot reach proxy|Failed to fetch|NetworkError/i.test(msg);
+      setMessages(m => [...m, {
+        role: "agent",
+        content: isProxyDown
+          ? `⚠️ Agent temporarily unavailable: ${msg}\n\nPlease start local Azure proxy (azure-function-proxy.js) and retry.`
+          : `⚠️ Agent temporarily unavailable: ${msg}`,
+      }]);
+    }
+    setStreaming("");
+    setLoading(false);
+  };
+
+  const now = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const systemStatuses = computeSystemStatuses(cases);
+
+  return (
+    <div className="chat-layout">
+      <div className="chat-sidebar">
+        <div className="chat-sidebar-title">System Status</div>
+        {Object.entries(SYSTEM_META).map(([k, v]) => (
+          <div key={k} className="chat-sys-item">
+            <span className={`sys-dot ${systemStatuses[k] || 'ok'}`}></span>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-secondary)" }}>{v.label}</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{v.sub}</div>
+            </div>
+          </div>
+        ))}
+        <hr className="divider" style={{ margin: "16px 0" }} />
+        <div className="chat-sidebar-title">Active Case</div>
+        <div style={{ padding: "8px 10px", background: "var(--navy-700)", borderRadius: "var(--radius)", border: "1px solid var(--border)" }}>
+          {casesLoading ? (
+            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Loading cases…</div>
+          ) : (() => {
+            const activeCase = cases[0];
+            const caseConflicts = activeCase ? detectConflicts(activeCase.systems) : [];
+            return (<>
+              <div style={{ fontSize: 11, color: "var(--accent-violet-light)", marginBottom: 4, fontFamily: "var(--font-mono)" }}>{activeCase?.id ?? "—"}</div>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{activeCase?.customer ?? "—"}</div>
+              {caseConflicts.length > 0
+                ? <div style={{ fontSize: 10, color: "var(--accent-rose)", marginTop: 4 }}>⚠ {caseConflicts.length} conflict{caseConflicts.length !== 1 ? "s" : ""} detected</div>
+                : <div style={{ fontSize: 10, color: "var(--accent-emerald)", marginTop: 4 }}>✓ No conflicts</div>
+              }
+            </>);
+          })()}
+        </div>
+      </div>
+
+      <div className="chat-main">
+        <div className="chat-header">
+          <div className="chat-avatar">🤖</div>
+          <div>
+            <div className="chat-agent-name">UBIA · Utility Billing Integrity Agent</div>
+            <div className="chat-agent-sub">Active route: {activeAgent} · Use /agent overall or /agent datagov</div>
+          </div>
+          <div style={{ marginLeft: "auto" }} className="live-indicator">
+            <span className="live-dot"></span> LIVE
+          </div>
+        </div>
+
+        <div className="chat-messages">
+          {messages.map((m, i) => (
+            <div key={i} className={`msg ${m.role}`}>
+              <div className="msg-bubble">{m.role === "agent" ? renderFormattedAgentContent(m.content) : m.content}</div>
+              <div className="msg-meta">{m.role === "agent" ? "Agent" : "You"} · {now()}</div>
+            </div>
+          ))}
+          {loading && (
+            <div className="msg agent">
+              <div className="msg-bubble">
+                {streaming ? streaming + "▋" : <div className="typing-indicator"><div className="typing-dot"></div><div className="typing-dot"></div><div className="typing-dot"></div></div>}
+              </div>
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
+
+        <div className="quick-q">
+          {QUICK.map(q => (
+            <span key={q} className="quick-chip" onClick={() => send(q)}>{q}</span>
+          ))}
+        </div>
+
+        {excelData && (
+          <div style={{ padding: "0 24px 8px", display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="file-badge">
+              📊 {excelData.name}
+              <span className="file-badge-remove" onClick={() => setExcelData(null)}>✕</span>
+            </div>
+          </div>
+        )}
+        <div className="chat-input-area">
+          <input type="file" accept=".xlsx,.xls,.csv" ref={fileInputRef} style={{ display: "none" }} onChange={handleExcelUpload} />
+          <button className="chat-upload-btn" title="Upload Excel / CSV" onClick={() => fileInputRef.current?.click()}>📎</button>
+          <input
+            className="chat-input"
+            placeholder="Enter account list or upload Excel ↑"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && send(input)}
+          />
+          <button className="chat-send" onClick={() => send(input)} disabled={loading || (!input.trim() && !excelData)}>
+            {loading ? <div className="spinner"></div> : "Send"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SYSTEM CARD ────────────────────────────────────────────────────────────
+function SystemCard({ sysKey, data, onChange, conflictedFields }) {
+  const meta = SYSTEM_META[sysKey];
+  const labels = FIELD_LABELS[sysKey];
+  const hasConf = conflictedFields && conflictedFields.length > 0;
+
+  return (
+    <div className={`sys-card ${hasConf ? "has-conflict" : ""}`}>
+      <div className="sys-card-hdr">
+        <div className="sys-icon" style={{ background: meta.color + "22", border: `1px solid ${meta.color}44` }}>{meta.icon}</div>
+        <div>
+          <div className="sys-card-title">{meta.label}</div>
+          <div className="sys-card-sub">{meta.sub}</div>
+        </div>
+        <div className="sys-status">
+          <span className={`badge ${hasConf ? "conflict" : "resolved"}`}>{hasConf ? "⚠ conflict" : "✓ ok"}</span>
+        </div>
+      </div>
+      <div className="sys-card-body">
+        {Object.entries(data).map(([field, val]) => (
+          <div className="field-row" key={field}>
+            <label className="field-label">{labels[field] || field}</label>
+            <input
+              className={`field-input ${conflictedFields?.includes(field) ? "conflict" : ""}`}
+              value={val}
+              onChange={e => onChange(sysKey, field, e.target.value)}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── STAFF PORTAL ──────────────────────────────────────────────────────────
+function StaffPortal() {
+  const { cases, setCases, loading: casesLoading, error: casesError } = useCases();
+  const [activeId, setActiveId] = useState(null);
+  const [outputTab, setOutputTab] = useState("customer");
+  const [outputs, setOutputs] = useState({ customer: "", executive: "", jira: "" });
+  const [generating, setGenerating] = useState(false);
+  const [streaming, setStreaming] = useState("");
+  const [driInput, setDriInput] = useState("");
+  const [accountInput, setAccountInput] = useState("");
+  const [triageResult, setTriageResult] = useState(null);
+  const auditRef = useRef(null);
+
+  // Set first case as active once API data loads
+  useEffect(() => {
+    if (cases.length > 0 && !activeId) setActiveId(cases[0].id);
+  }, [cases]);
+
+  const activeCase = cases.find(c => c.id === activeId);
+  const conflicts = activeCase ? detectConflicts(activeCase.systems) : [];
+
+  const addAudit = useCallback((caseId, actor, action, important = false) => {
+    setCases(cs => cs.map(c => c.id !== caseId ? c : {
+      ...c,
+      auditLog: [...c.auditLog, {
+        id: Date.now(), time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        actor, action, important
+      }]
+    }));
+  }, []);
+
+  const handleFieldChange = (sysKey, field, value) => {
+    setCases(cs => cs.map(c => c.id !== activeId ? c : {
+      ...c,
+      systems: { ...c.systems, [sysKey]: { ...c.systems[sysKey], [field]: value } }
+    }));
+    addAudit(activeId, "STAFF", `Edited <sys>${SYSTEM_META[sysKey].label}</sys> → ${FIELD_LABELS[sysKey][field]}: "${value}"`);
+  };
+
+  // Determine which fields are involved in conflicts
+  const conflictedFieldMap = {};
+  conflicts.forEach(c => {
+    c.systems.forEach(s => {
+      const key = Object.keys(SYSTEM_META).find(k => SYSTEM_META[k].label.includes(s) || s.includes(SYSTEM_META[k].label.split(" ")[0]));
+      if (key) { if (!conflictedFieldMap[key]) conflictedFieldMap[key] = []; conflictedFieldMap[key].push("__all__"); }
+    });
+  });
+
+  const generateContextPacket = async () => {
+    if (!activeCase || generating) return;
+    setGenerating(true);
+    setOutputs({ customer: "", executive: "", jira: "" });
+    setStreaming("");
+    addAudit(activeId, "AI AGENT", "Context packet generation initiated — querying all 5 systems", true);
+
+    const conflictText = conflicts.map((c, i) => `${i+1}. [${c.systems.join(" ↔ ")}] ${c.desc}`).join("\n");
+    const systemsText = Object.entries(activeCase.systems).map(([k, v]) => {
+      const meta = SYSTEM_META[k];
+      const fields = Object.entries(v).map(([f, val]) => `  ${FIELD_LABELS[k][f]}: ${val}`).join("\n");
+      return `### ${meta.label}\n${fields}`;
+    }).join("\n\n");
+
+    const prompt = `You are generating a structured context packet for a UBIA (Utility Billing Integrity Agent) billing escalation.
+
+CASE: ${activeCase.id}
+CUSTOMER: ${activeCase.customer} (${activeCase.account})
+ISSUE: ${activeCase.desc}
+
+SYSTEM DATA:
+${systemsText}
+
+DETECTED CONFLICTS:
+${conflictText || "No conflicts detected."}
+
+Generate ALL THREE of the following outputs separated by the exact markers shown:
+
+===CUSTOMER_SUMMARY===
+(Write a clear, empathetic 3-paragraph customer-facing explanation. Explain what was found, what is being done, and what happens next. Avoid jargon. Approx 150 words.)
+
+===EXECUTIVE_BRIEF===
+(Write a crisp executive summary for a VP or regulator: SITUATION, IMPACT, FINDINGS, NEXT STEPS. Use bullet points under each header. Approx 200 words.)
+
+===JIRA_TICKET===
+(Write a complete Jira engineering ticket with: Title, Priority, Description, Systems Affected, Root Cause, Acceptance Criteria (numbered list), Links. Approx 200 words.)`;
+
+    let full = "";
+    try {
+      await callClaude([{ role: "user", content: prompt }],
+        "You are a senior utility billing systems analyst. Generate precise, cite-sourced, regulatory-defensible content.",
+        (chunk) => { full += chunk; setStreaming(full); }
+      );
+
+      const extract = (marker1, marker2) => {
+        const start = full.indexOf(marker1);
+        const end = marker2 ? full.indexOf(marker2) : full.length;
+        if (start === -1) return "";
+        return full.slice(start + marker1.length, end === -1 ? undefined : end).trim();
+      };
+
+      setOutputs({
+        customer: extract("===CUSTOMER_SUMMARY===", "===EXECUTIVE_BRIEF==="),
+        executive: extract("===EXECUTIVE_BRIEF===", "===JIRA_TICKET==="),
+        jira: extract("===JIRA_TICKET===", null),
+      });
+      addAudit(activeId, "AI AGENT", "Context packet generated — Customer Summary, Executive Brief, Jira ticket ready", true);
+    } catch (e) {
+      setOutputs({ customer: `Error: ${e.message}`, executive: "", jira: "" });
+      addAudit(activeId, "SYSTEM", `Context packet generation failed: ${e.message}`);
+    }
+    setStreaming("");
+    setGenerating(false);
+  };
+
+  const handleApprove = () => {
+    if (!driInput.trim()) return;
+    setCases(cs => cs.map(c => c.id !== activeId ? c : { ...c, dri: driInput, approvalStatus: "approved", status: "resolved" }));
+    addAudit(activeId, driInput, `DRI approval granted. Case status → RESOLVED.`, true);
+  };
+
+  const handleReject = () => {
+    if (!driInput.trim()) return;
+    addAudit(activeId, driInput, `DRI rejected — case returned for additional investigation.`, true);
+  };
+
+  const handleAccountTriage = () => {
+    const account = accountInput.trim().toUpperCase();
+    if (!account) {
+      setTriageResult(null);
+      return;
+    }
+
+    const foundCase = cases.find(c => c.account.toUpperCase() === account);
+    if (!foundCase) {
+      setTriageResult({ found: false, account });
+      return;
+    }
+
+    const foundConflicts = detectConflicts(foundCase.systems);
+    const recommendations = recommendDisputeActions(foundCase, foundConflicts);
+    setActiveId(foundCase.id);
+    setTriageResult({
+      found: true,
+      account,
+      caseId: foundCase.id,
+      customer: foundCase.customer,
+      conflicts: foundConflicts,
+      recommendations,
+    });
+  };
+
+  const currentOutput = outputs[outputTab] || (generating && streaming ? streaming : "");
+
+  if (casesLoading) return <div className="no-case"><div className="no-case-icon">⏳</div><div style={{ color: "var(--text-muted)", fontSize: 13 }}>Loading cases from API…</div></div>;
+  if (casesError) return <div className="no-case"><div className="no-case-icon">⚠️</div><div style={{ color: "var(--accent-rose)", fontSize: 13 }}>Failed to load cases: {casesError}</div></div>;
+  if (!activeCase) return <div className="no-case"><div className="no-case-icon">📁</div><div>Select a case</div></div>;
+
+  return (
+    <div className="staff-layout">
+      {/* Sidebar */}
+      <div className="case-sidebar">
+        <div className="case-sidebar-hdr">
+          <div className="case-sidebar-title">Active Escalations</div>
+          <div className="case-count">{cases.length} cases · {cases.filter(c => c.hasConflict || detectConflicts(c.systems).length > 0).length} with conflicts</div>
+        </div>
+        <div className="case-list">
+          {cases.map(c => {
+            const cConflicts = detectConflicts(c.systems);
+            return (
+              <div key={c.id} className={`case-item ${c.id === activeId ? "active" : ""}`} onClick={() => { setActiveId(c.id); setOutputs({ customer: "", executive: "", jira: "" }); }}>
+                <div className="case-id">{c.id}</div>
+                <div className="case-name">{c.customer}</div>
+                <div className="case-desc">{c.desc.slice(0, 60)}…</div>
+                <div className="case-badges">
+                  <span className={`badge ${c.status}`}>{c.status}</span>
+                  {cConflicts.length > 0 && <span className="badge conflict">{cConflicts.length} conflict{cConflicts.length > 1 ? "s" : ""}</span>}
+                  {c.regulatory && <span className="badge regulatory">regulatory</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Detail */}
+      <div className="detail-panel">
+        {/* Header */}
+        <div className="detail-hdr fade-in">
+          <div>
+            <div style={{ fontSize: 11, color: "var(--accent-violet-light)", fontFamily: "var(--font-mono)", marginBottom: 4 }}>{activeCase.id}</div>
+            <div className="detail-title">{activeCase.customer}</div>
+            <div className="detail-meta">Account: {activeCase.account} · DRI: {activeCase.dri || "Unassigned"} · Status: {activeCase.approvalStatus}</div>
+          </div>
+          <div className="hdr-actions">
+            <button className="btn-generate" onClick={generateContextPacket} disabled={generating}>
+              {generating ? <><div className="spinner"></div> Generating…</> : "⚡ Generate Context Packet"}
+            </button>
+          </div>
+        </div>
+
+        <div className="triage-box fade-in">
+          <div className="section-label" style={{ marginBottom: 0 }}>Account Dispute Triage</div>
+          <div className="triage-row">
+            <div>
+              <label className="field-label">Account Number</label>
+              <input
+                className="field-input"
+                placeholder="e.g. ACC-774-8829"
+                value={accountInput}
+                onChange={e => setAccountInput(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleAccountTriage()}
+              />
+            </div>
+            <button className="btn-generate" onClick={handleAccountTriage}>Check Dispute</button>
+          </div>
+
+          {triageResult && !triageResult.found && (
+            <div className="triage-result">No case found for account <strong>{triageResult.account}</strong>.</div>
+          )}
+
+          {triageResult && triageResult.found && (
+            <div className="triage-result">
+              <div><strong>Case:</strong> {triageResult.caseId} · <strong>Customer:</strong> {triageResult.customer}</div>
+              <div style={{ marginTop: 6 }}>
+                <strong>Dispute Status:</strong> {triageResult.conflicts.length > 0 ? "Dispute detected" : "No dispute detected"}
+              </div>
+              {triageResult.conflicts.length > 0 && (
+                <>
+                  <div style={{ marginTop: 8 }}><strong>Findings</strong></div>
+                  <ul className="triage-list">
+                    {triageResult.conflicts.map(c => <li key={c.id}>{c.desc}</li>)}
+                  </ul>
+                </>
+              )}
+              {triageResult.recommendations.length > 0 && (
+                <>
+                  <div style={{ marginTop: 8 }}><strong>Recommended Solution</strong></div>
+                  <ul className="triage-list">
+                    {triageResult.recommendations.map((r, i) => <li key={`${triageResult.caseId}-${i}`}>{r}</li>)}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Conflict Banner */}
+        {conflicts.length > 0 && (
+          <div className="conflict-banner fade-in">
+            <div className="conflict-title">⚠ {conflicts.length} Cross-System Conflict{conflicts.length > 1 ? "s" : ""} Detected</div>
+            {conflicts.map(c => (
+              <div key={c.id} className="conflict-item">
+                <span className="conflict-sys">[{c.systems.join(" ↔ ")}]</span> {c.desc}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Systems Grid */}
+        <div>
+          <div className="section-label">System Records — All Fields Editable</div>
+          <div className="systems-grid">
+            {Object.keys(activeCase.systems).map(sysKey => (
+              <SystemCard
+                key={sysKey + activeCase.id}
+                sysKey={sysKey}
+                data={activeCase.systems[sysKey]}
+                onChange={handleFieldChange}
+                conflictedFields={conflictedFieldMap[sysKey] || []}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Output Tabs */}
+        <div className="output-section fade-in">
+          <div className="output-hdr">
+            <div className="output-hdr-title">Stakeholder Outputs</div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+              {outputs.customer ? "✓ Generated" : "Click Generate Context Packet to produce outputs"}
+            </div>
+          </div>
+          <div className="output-tabs">
+            {[["customer", "Customer Summary"], ["executive", "Executive Brief"], ["jira", "Engineering Jira"]].map(([k, label]) => (
+              <button key={k} className={`output-tab ${outputTab === k ? "active" : ""}`} onClick={() => setOutputTab(k)}>{label}</button>
+            ))}
+          </div>
+          <div className="output-body">
+            {currentOutput ? (
+              <div className="output-text">{currentOutput}{generating && outputTab === "customer" && <span className="cursor"></span>}</div>
+            ) : (
+              <div className="output-empty">
+                <div className="output-empty-icon">📄</div>
+                <div>No output yet. Click <strong>Generate Context Packet</strong> to produce stakeholder-ready briefs.</div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* DRI Gate */}
+        <div className="dri-gate fade-in">
+          <div className="dri-title">🔐 DRI Approval Gate</div>
+          <div className="dri-form">
+            <div className="dri-select">
+              <label className="field-label">DRI Name / Approver</label>
+              <input className="field-input" placeholder="Enter approver name…" value={driInput} onChange={e => setDriInput(e.target.value)} />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <label className="field-label">Action</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="btn-approve" onClick={handleApprove} disabled={!driInput.trim()}>✓ Approve & Resolve</button>
+                <button className="btn-reject" onClick={handleReject} disabled={!driInput.trim()}>✗ Reject</button>
+              </div>
+            </div>
+            {activeCase.dri && (
+              <div style={{ padding: "8px 12px", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.3)", borderRadius: "var(--radius)", fontSize: 12, color: "var(--accent-emerald)", fontFamily: "var(--font-mono)" }}>
+                ✓ Approved by {activeCase.dri} · Status: {activeCase.approvalStatus}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Audit Log */}
+        <div className="audit-log fade-in">
+          <div className="audit-hdr">
+            <div className="audit-hdr-title">Audit Log</div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{activeCase.auditLog.length} entries · immutable</div>
+          </div>
+          <div className="audit-entries" ref={auditRef}>
+            {[...activeCase.auditLog].reverse().map(entry => (
+              <div key={entry.id} className={`audit-entry ${entry.important ? "important" : ""}`}>
+                <span className="audit-time">{entry.time}</span>
+                <span className="audit-actor">{entry.actor}</span>
+                <span className="audit-action" dangerouslySetInnerHTML={{ __html: entry.action.replace(/<sys>(.*?)<\/sys>/g, '<span class="sys-tag">[$1]</span>') }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── ROOT APP ───────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState("intake");
+
+  const TABS = [
+    { id: "intake", label: "01  Customer Intake" },
+    { id: "chat", label: "02  AI Agent Chat" },
+    { id: "staff", label: "03  Staff Portal" },
+  ];
+
+  return (
+    <div className="shell">
+      <nav className="topnav">
+        <div className="topnav-logo">
+          <div className="logo-badge">U</div>
+          <span>UBIA</span>
+        </div>
+        <div className="topnav-tabs">
+          {TABS.map(t => (
+            <button key={t.id} className={`nav-tab ${tab === t.id ? "active" : ""}`} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="topnav-right">
+          <div className="live-indicator"><span className="live-dot"></span> 5 Systems Live</div>
+        </div>
+      </nav>
+      <main className="main">
+        {tab === "intake" && <div className="screen"><IntakeScreen onSubmit={() => setTab("chat")} /></div>}
+        {tab === "chat" && <div className="screen" style={{ height: "100%" }}><ChatScreen /></div>}
+        {tab === "staff" && <div className="screen" style={{ height: "100%" }}><StaffPortal /></div>}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
